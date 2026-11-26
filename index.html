@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monthly Budget Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f6f5e">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--text:#1d1d1b;--muted:#6b6a64;--line:#e3e1d9;--accent:#2f6f5e;--bad:#c0392b;--badbg:#fdecea;--warn:#a86a00;--warnbg:#fff4de;--ok:#2f6f5e;
+color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--card:#212120;--text:#eeede8;--muted:#9a988f;--line:#343432;--accent:#5fb89f;--bad:#ff8a7a;--badbg:#3a1f1c;--warn:#f0b24a;--warnbg:#3a2d12;--ok:#5fb89f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#161615;--card:#212120;--text:#eeede8;--muted:#9a988f;--line:#343432;--accent:#5fb89f;--bad:#ff8a7a;--badbg:#3a1f1c;--warn:#f0b24a;--warnbg:#3a2d12;--ok:#5fb89f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:920px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0}
+h2{font-size:14px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:700px){.grid{grid-template-columns:1fr}}
+input,select,button{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+button{cursor:pointer;background:var(--accent);color:#fff;border-color:var(--accent)}
+button.ghost{background:transparent;color:var(--muted);border-color:var(--line);padding:4px 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1 1 120px}
+.banner{border-radius:10px;padding:10px 12px;margin-bottom:14px;font-weight:500}
+.banner.bad{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}
+.banner.warn{background:var(--warnbg);color:var(--warn);border:1px solid var(--warn)}
+.banner.ok{background:var(--card);color:var(--ok);border:1px solid var(--line)}
+.stats{display:flex;gap:18px;flex-wrap:wrap}
+.stat b{display:block;font-size:20px}.stat span{color:var(--muted);font-size:13px}
+.cat{margin:10px 0}
+.cat .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+.cat input{width:84px;padding:3px 6px;text-align:right}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.pie{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center}
+.legend{font-size:13px;flex:1 1 140px}.legend div{margin:3px 0}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Monthly Budget Tracker</h1>
+  <input type="month" id="month" aria-label="Month">
+</header>
+<div id="banner"></div>
+
+<div class="card">
+  <h2>Add expense</h2>
+  <div class="row">
+    <select id="cat" aria-label="Category"></select>
+    <input id="amt" type="number" min="0" step="0.01" placeholder="Amount" inputmode="decimal">
+    <input id="date" type="date" aria-label="Date">
+    <input id="note" type="text" placeholder="Note (optional)" maxlength="80">
+    <button id="add">Add</button>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card"><h2>Spending breakdown</h2><div class="pie" id="pie"></div></div>
+  <div class="card">
+    <h2>Budget vs. spent</h2>
+    <div class="stats" id="stats"></div>
+    <div id="cats"></div>
+    <div class="row" style="margin-top:12px">
+      <input id="newcat" type="text" placeholder="New category" maxlength="24">
+      <input id="newbud" type="number" min="0" placeholder="Budget" inputmode="decimal">
+      <button id="addcat" class="ghost">Add category</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Expenses this month</h2>
+  <div class="tablewrap" id="list"></div>
+</div>
+</main>
+<script>
+const COLORS=["#2f6f5e","#e07a5f","#3d5a80","#f2cc8f","#81b29a","#9b5de5","#c9184a","#6c757d","#f4a261","#2a9d8f"];
+const KEY="budget-tracker-v1";
+const DEFAULT_BUDGETS={Housing:1500,Groceries:500,Transport:200,Dining:250,Utilities:200,Health:100,Entertainment:150,Other:100};
+let state={budgets:{...DEFAULT_BUDGETS},expenses:[]};
+try{const s=localStorage.getItem(KEY);if(s){const p=JSON.parse(s);if(p&&p.budgets&&Array.isArray(p.expenses))state=p;}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}};
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString(undefined,{style:"currency",currency:"USD"});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=new Date();
+const pad=n=>String(n).padStart(2,"0");
+const todayStr=`${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+$("month").value=todayStr.slice(0,7);
+$("date").value=todayStr;
+
+function cats(){return Object.keys(state.budgets);}
+function colorOf(c){return COLORS[cats().indexOf(c)%COLORS.length];}
+
+function arc(cx,cy,r,r0,a0,a1){
+  const p=(rad,a)=>[cx+rad*Math.cos(a),cy+rad*Math.sin(a)];
+  const [x0,y0]=p(r,a0),[x1,y1]=p(r,a1),[x2,y2]=p(r0,a1),[x3,y3]=p(r0,a0);
+  const large=a1-a0>Math.PI?1:0;
+  return `M${x0} ${y0}A${r} ${r} 0 ${large} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${large} 0 ${x3} ${y3}Z`;
+}
+
+function render(){
+  const m=$("month").value;
+  const exps=state.expenses.filter(e=>e.date.startsWith(m)).sort((a,b)=>b.date.localeCompare(a.date));
+  const spent={};cats().forEach(c=>spent[c]=0);
+  exps.forEach(e=>{spent[e.cat]=(spent[e.cat]||0)+e.amt;});
+  const totalSpent=Object.values(spent).reduce((a,b)=>a+b,0);
+  const totalBudget=cats().reduce((a,c)=>a+(+state.budgets[c]||0),0);
+
+  // category select
+  const sel=$("cat"),cur=sel.value;
+  sel.innerHTML=cats().map(c=>`<option>${esc(c)}</option>`).join("");
+  if(cats().includes(cur))sel.value=cur;
+
+  // banner
+  const over=cats().filter(c=>state.budgets[c]>0&&spent[c]>state.budgets[c]);
+  const near=cats().filter(c=>state.budgets[c]>0&&spent[c]<=state.budgets[c]&&spent[c]>=0.9*state.budgets[c]);
+  let b="";
+  if(totalBudget>0&&totalSpent>totalBudget)
+    b=`<div class="banner bad">⚠ Over budget: ${fmt(totalSpent)} spent against ${fmt(totalBudget)} (${fmt(totalSpent-totalBudget)} over).${over.length?` Categories over: ${over.map(esc).join(", ")}.`:""}</div>`;
+  else if(over.length)
+    b=`<div class="banner bad">⚠ Over budget in: ${over.map(c=>`${esc(c)} (+${fmt(spent[c]-state.budgets[c])})`).join(", ")}.</div>`;
+  else if(near.length)
+    b=`<div class="banner warn">Close to limit (90%+): ${near.map(esc).join(", ")}.</div>`;
+  else b=`<div class="banner ok">On track. ${fmt(Math.max(totalBudget-totalSpent,0))} remaining this month.</div>`;
+  $("banner").innerHTML=b;
+
+  // stats
+  $("stats").innerHTML=`<div class="stat"><b>${fmt(totalSpent)}</b><span>Spent</span></div>
+  <div class="stat"><b>${fmt(totalBudget)}</b><span>Budget</span></div>
+  <div class="stat"><b style="color:${totalSpent>totalBudget?"var(--bad)":"var(--ok)"}">${fmt(totalBudget-totalSpent)}</b><span>Remaining</span></div>`;
+
+  // category bars
+  $("cats").innerHTML=cats().map(c=>{
+    const bud=+state.budgets[c]||0,s=spent[c]||0,pct=bud?Math.min(s/bud*100,100):(s?100:0);
+    const col=s>bud?"var(--bad)":s>=0.9*bud&&bud?"var(--warn)":colorOf(c);
+    return `<div class="cat"><div class="top"><span><span class="dot" style="background:${colorOf(c)}"></span>${esc(c)}</span>
+      <span class="muted">${fmt(s)} /</span>
+      <input type="number" min="0" value="${bud}" data-bud="${esc(c)}" aria-label="Budget for ${esc(c)}">
+      <button class="ghost" data-delcat="${esc(c)}" title="Remove category" aria-label="Remove ${esc(c)}">✕</button></div>
+      <div class="bar"><i style="width:${pct}%;background:${col}"></i></div></div>`;
+  }).join("");
+
+  // pie
+  const slices=cats().filter(c=>spent[c]>0).map(c=>({c,v:spent[c]}));
+  let svg;
+  if(!slices.length){
+    svg=`<div class="muted">No expenses yet this month.</div>`;
+    $("pie").innerHTML=svg;
+  }else{
+    let a=-Math.PI/2;
+    const paths=slices.map(s=>{
+      const sweep=s.v/totalSpent*2*Math.PI;
+      const d=slices.length===1?`M100 10a90 90 0 1 1 0 180a90 90 0 1 1 0-180ZM100 55a45 45 0 1 0 0 90a45 45 0 1 0 0-90Z`:arc(100,100,90,55,a,a+sweep);
+      a+=sweep;
+      return `<path d="${d}" fill="${colorOf(s.c)}" fill-rule="evenodd"><title>${esc(s.c)}: ${fmt(s.v)}</title></path>`;
+    }).join("");
+    $("pie").innerHTML=`<svg viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Spending by category">${paths}
+      <text x="100" y="98" text-anchor="middle" font-size="12" fill="var(--muted)">Total</text>
+      <text x="100" y="116" text-anchor="middle" font-size="15" font-weight="600" fill="var(--text)">${fmt(totalSpent)}</text></svg>
+      <div class="legend">${slices.map(s=>`<div><span class="dot" style="background:${colorOf(s.c)}"></span>${esc(s.c)} · ${(s.v/totalSpent*100).toFixed(0)}% · ${fmt(s.v)}</div>`).join("")}</div>`;
+  }
+
+  // list
+  $("list").innerHTML=exps.length?`<table><thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="n">Amount</th><th></th></tr></thead><tbody>${
+    exps.map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.cat)}</td><td class="muted">${esc(e.note||"")}</td><td class="n">${fmt(e.amt)}</td><td class="n"><button class="ghost" data-del="${e.id}" aria-label="Delete expense">✕</button></td></tr>`).join("")
+  }</tbody></table>`:`<div class="muted">Nothing logged for this month.</div>`;
+}
+
+$("add").onclick=()=>{
+  const amt=parseFloat($("amt").value);
+  if(!(amt>0)){$("amt").focus();return;}
+  state.expenses.push({id:Date.now()+Math.random(),date:$("date").value||todayStr,cat:$("cat").value,amt,note:$("note").value.trim()});
+  $("amt").value="";$("note").value="";
+  if($("date").value.slice(0,7)!==$("month").value)$("month").value=$("date").value.slice(0,7);
+  save();render();$("amt").focus();
+};
+$("amt").addEventListener("keydown",e=>{if(e.key==="Enter")$("add").click();});
+$("month").onchange=render;
+$("addcat").onclick=()=>{
+  const n=$("newcat").value.trim();
+  if(!n||state.budgets[n]!==undefined)return;
+  state.budgets[n]=Math.max(parseFloat($("newbud").value)||0,0);
+  $("newcat").value="";$("newbud").value="";save();render();
+};
+document.addEventListener("click",e=>{
+  const d=e.target.closest("[data-del]");
+  if(d){state.expenses=state.expenses.filter(x=>String(x.id)!==d.dataset.del);save();render();return;}
+  const dc=e.target.closest("[data-delcat]");
+  if(dc){
+    const c=dc.dataset.delcat;
+    const n=state.expenses.filter(x=>x.cat===c).length;
+    if(n&&!confirm(`${c} has ${n} expense(s). Removing it deletes them. Continue?`))return;
+    delete state.budgets[c];state.expenses=state.expenses.filter(x=>x.cat!==c);save();render();
+  }
+});
+document.addEventListener("change",e=>{
+  const c=e.target.dataset&&e.target.dataset.bud;
+  if(c){state.budgets[c]=Math.max(parseFloat(e.target.value)||0,0);save();render();}
+});
+render();
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(err => console.error("SW registration failed:", err));
+  });
+}
+</script>
+</body>
+</html>
