@@ -85,6 +85,16 @@ td.n,th.n{text-align:right}
   <h2>Expenses this month</h2>
   <div class="tablewrap" id="list"></div>
 </div>
+<div class="card">
+  <h2>Backup</h2>
+  <div class="row">
+    <button id="export" class="ghost">Export JSON</button>
+    <button id="importbtn" class="ghost">Import JSON</button>
+    <input id="import" type="file" accept="application/json,.json" hidden>
+  </div>
+  <p class="muted" style="margin:8px 0 0;font-size:13px">Import merges into existing data and skips duplicates.</p>
+</div>
+</main>
 </main>
 <script>
 const COLORS=["#2f6f5e","#e07a5f","#3d5a80","#f2cc8f","#81b29a","#9b5de5","#c9184a","#6c757d","#f4a261","#2a9d8f"];
@@ -211,6 +221,38 @@ document.addEventListener("change",e=>{
   const c=e.target.dataset&&e.target.dataset.bud;
   if(c){state.budgets[c]=Math.max(parseFloat(e.target.value)||0,0);save();render();}
 });
+  $("export").onclick=()=>{
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`budget-backup-${todayStr}.json`;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$("importbtn").onclick=()=>$("import").click();
+$("import").onchange=async e=>{
+  const f=e.target.files[0];
+  e.target.value="";
+  if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(!d||typeof d.budgets!=="object"||!Array.isArray(d.expenses))throw new Error("not a budget backup file");
+    const ids=new Set(state.expenses.map(x=>String(x.id)));
+    let added=0;
+    for(const x of d.expenses){
+      if(!x||typeof x.date!=="string"||typeof x.cat!=="string"||!Number.isFinite(x.amt)||x.amt<=0)continue;
+      const id=x.id??(Date.now()+Math.random());
+      if(ids.has(String(id)))continue;
+      if(state.budgets[x.cat]===undefined)state.budgets[x.cat]=Math.max(+d.budgets[x.cat]||0,0);
+      state.expenses.push({id,date:x.date,cat:x.cat,amt:x.amt,note:String(x.note||"")});
+      ids.add(String(id));added++;
+    }
+    for(const [c,v] of Object.entries(d.budgets))
+      if(state.budgets[c]===undefined)state.budgets[c]=Math.max(+v||0,0);
+    save();render();
+    alert(`Imported ${added} new expense(s).`);
+  }catch(err){alert("Import failed: "+err.message);}
+};
 render();
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
