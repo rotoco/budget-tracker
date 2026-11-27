@@ -1,5 +1,5 @@
 // Bump CACHE_VERSION whenever you change any cached file so installed apps pick up the update.
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const CACHE = `budget-tracker-${CACHE_VERSION}`;
 const ASSETS = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
